@@ -102,9 +102,10 @@ devops-ci-cd-demo/
 │           └── outputs.tf
 ├── .github/
 │   └── workflows/
-│       └── ci-cd.yml            # GitHub Actions pipeline
+│       └── ci.yml               # GitHub Actions: test + image build
 ├── Jenkinsfile                  # Jenkins pipeline
-├── Dockerfile                   # Multi-stage Docker build
+├── Dockerfile                   # Multi-stage build, runs as non-root
+├── .dockerignore
 └── .gitignore
 ```
 
@@ -112,21 +113,16 @@ devops-ci-cd-demo/
 
 ## CI/CD Pipeline Flow
 
-### GitHub Actions (`.github/workflows/ci-cd.yml`)
+### GitHub Actions (`.github/workflows/ci.yml`)
 
-Triggers on push or PR to `main` branch:
+Runs on push or PR to `main`:
 
 ```
-test job
-  └── checkout → install dependencies → pytest
-
-build-and-push job  (main branch only, after test passes)
-  └── docker login → build image → push :latest + :run_number
-
-deploy job  (main branch only, after build-and-push)
-  └── configure kubectl → update image tag in manifest
-      → kubectl apply → rollout status → verify pods
+test job          checkout -> install dependencies -> pytest
+docker-build job  (after test passes) build the image, no push
 ```
+
+Pushing to DockerHub and deploying to Kubernetes are done by the Jenkins pipeline below, not by Actions.
 
 ### Jenkins (`Jenkinsfile`)
 
@@ -143,7 +139,7 @@ Same stages, designed for self-hosted Jenkins with DockerHub credentials configu
 
 **EC2 Module** (`terraform/modules/ec2/`)
 - t3.micro EC2 instance (Ubuntu 22.04)
-- Security group — HTTP (80), app port (5000), SSH (22)
+- Security group — HTTP (80), app port (5000), SSH (22) only from `allowed_ssh_cidrs` (empty by default)
 - S3 bucket with versioning enabled for build artifacts
 
 ```bash
@@ -185,18 +181,18 @@ kubectl get pods -n devops-demo
 - **Multi-stage Docker build** — separates build and runtime stages to reduce final image size
 - **Kubernetes health probes** — liveness and readiness endpoints ensure zero-downtime rolling updates
 - **Reusable Terraform modules** — VPC and EC2 modules are independently reusable across environments
-- **Dual CI/CD pipelines** — same workflow implemented in both Jenkins and GitHub Actions
+- **Dual CI/CD pipelines** — Jenkins runs the full flow (test, build, push, deploy); GitHub Actions runs tests and an image build
 - **Environment separation** — namespace isolation in Kubernetes; environment tags on all AWS resources
 
 ---
 
-## GitHub Actions Secrets Required
+## Jenkins credentials required
 
-| Secret               | Description                    |
-|----------------------|--------------------------------|
-| `DOCKERHUB_USERNAME` | Your DockerHub username        |
-| `DOCKERHUB_TOKEN`    | DockerHub access token         |
-| `KUBECONFIG`         | Base64-encoded kubeconfig file |
+| Credential ID           | Description                         |
+|-------------------------|-------------------------------------|
+| `dockerhub-credentials` | DockerHub username and access token |
+
+The Jenkins agent also needs `docker` and a `kubectl` context for the target cluster.
 
 ---
 

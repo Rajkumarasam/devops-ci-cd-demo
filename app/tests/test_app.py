@@ -31,3 +31,17 @@ def test_ready(client):
     response = client.get("/ready")
     assert response.status_code == 200
     assert response.get_json()["status"] == "ready"
+
+
+def test_unknown_route_returns_404(client):
+    assert client.get("/does-not-exist").status_code == 404
+
+
+def test_version_comes_from_environment(monkeypatch):
+    monkeypatch.setenv("APP_VERSION", "9.9.9")
+    import importlib
+    import app as app_module
+    importlib.reload(app_module)
+    app_module.app.config["TESTING"] = True
+    body = app_module.app.test_client().get("/").get_json()
+    assert body["version"] == "9.9.9"
