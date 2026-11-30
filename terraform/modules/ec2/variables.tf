@@ -31,7 +31,7 @@ variable "instance_type" {
 }
 
 variable "allowed_ssh_cidrs" {
-  description = "CIDR blocks allowed to SSH into the instance"
+  description = "CIDR blocks allowed to SSH into the instance (empty = SSH closed)"
   type        = list(string)
-  default     = ["0.0.0.0/0"]
+  default     = []
 }
