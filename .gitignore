@@ -15,8 +15,6 @@ env/
 *.tfvars
 !example.tfvars
 
-# Docker
-.dockerignore
 
 # IDE
 .vscode/
